@@ -37,9 +37,20 @@ import logging
 import sys
 from pathlib import Path
 
+import torch
 from transformers import AutoImageProcessor, AutoModel
+from torchvision.models import (
+    MobileNet_V3_Small_Weights,
+    mobilenet_v3_small,
+)
 
-from garment_classifier.config import DINOV2_DIR, DINOV2_MODEL_ID, WEIGHTS_DIR
+from garment_classifier.config import (
+    DINOV2_DIR,
+    DINOV2_MODEL_ID,
+    MOBILENET_WEIGHTS_DIR,
+    MOBILENET_WEIGHTS_PATH,
+    WEIGHTS_DIR,
+)
 
 
 logger = logging.getLogger("download_assets")
@@ -151,12 +162,104 @@ def _verify_offline_completeness(target_dir: Path) -> None:
         ) from exc
 
 
+def download_mobilenet_v3_small(
+    target_path: Path = MOBILENET_WEIGHTS_PATH,
+) -> None:
+    """Fetch MobileNetV3-Small (ImageNet V1) weights and save them locally.
+
+    The torchvision auto-download path stores weights under
+    ``~/.cache/torch/hub/checkpoints/``, which would silently violate
+    the offline-first contract at training/inference time. This helper
+    downloads once, then writes the ``state_dict()`` as a real file
+    under :data:`~garment_classifier.config.MOBILENET_WEIGHTS_PATH`.
+    Subsequent runs construct the architecture with ``weights=None``
+    and ``load_state_dict`` from this file.
+
+    The V1 weight variant is pinned deliberately. V2 uses a different
+    training recipe whose normalization defaults can subtly disagree
+    with DINOv2's image processor; pinning V1 keeps teacher / student
+    preprocessing byte-equivalent for distillation.
+
+    Args:
+        target_path: Destination ``.pth`` file. Defaults to
+            :data:`~garment_classifier.config.MOBILENET_WEIGHTS_PATH`.
+
+    Raises:
+        OSError: If the destination cannot be created or written to.
+        RuntimeError: If the saved file fails the round-trip
+            reconstruction check.
+    """
+    target_path = Path(target_path)
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+
+    logger.info(
+        "Downloading MobileNetV3-Small (IMAGENET1K_V1) weights ..."
+    )
+    weights = MobileNet_V3_Small_Weights.IMAGENET1K_V1
+    model = mobilenet_v3_small(weights=weights)
+    torch.save(model.state_dict(), str(target_path))
+    logger.info("Saved MobileNetV3-Small state dict to %s", target_path)
+
+    _verify_mobilenet_completeness(target_path)
+    logger.info(
+        "MobileNetV3-Small weights are present at %s and ready for "
+        "offline use.",
+        target_path,
+    )
+
+
+def _verify_mobilenet_completeness(target_path: Path) -> None:
+    """Round-trip-load the saved state dict to prove it is usable.
+
+    Mirrors the philosophy of :func:`_verify_offline_completeness`:
+    file-presence is necessary but not sufficient. We construct a
+    fresh ``mobilenet_v3_small(weights=None)`` and call
+    ``load_state_dict`` on the saved file; only a successful strict
+    load proves the saved artifact will work in air-gapped contexts.
+    """
+    if not target_path.is_file():
+        raise RuntimeError(
+            f"Expected MobileNet weights file {target_path} was not "
+            "created. The download appears incomplete."
+        )
+    if target_path.is_symlink():
+        raise RuntimeError(
+            f"{target_path} is a symlink, which would break offline "
+            "execution. Re-run this script in an environment where "
+            "torch.save writes real files."
+        )
+    try:
+        state_dict = torch.load(
+            str(target_path),
+            map_location="cpu",
+            weights_only=True,
+        )
+    except TypeError:
+        # Older torch without ``weights_only`` keyword.
+        state_dict = torch.load(str(target_path), map_location="cpu")
+    except Exception as exc:
+        raise RuntimeError(
+            f"Failed to torch.load {target_path}: {exc}. The download "
+            "is incomplete or corrupt."
+        ) from exc
+
+    fresh_model = mobilenet_v3_small(weights=None)
+    try:
+        fresh_model.load_state_dict(state_dict, strict=True)
+    except Exception as exc:
+        raise RuntimeError(
+            f"MobileNetV3-Small failed strict load_state_dict from "
+            f"{target_path}: {exc}. The saved file does not match the "
+            "current torchvision MobileNet_V3_Small architecture."
+        ) from exc
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Download DINOv2 weights to the local weights/ directory. "
-            "This is the only script in the project that touches the "
-            "network."
+            "Download DINOv2 + MobileNetV3-Small weights to the local "
+            "weights/ directory. This is the only script in the "
+            "project that touches the network."
         ),
     )
     parser.add_argument(
@@ -164,9 +267,28 @@ def _build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=DINOV2_DIR,
         help=(
-            "Destination directory for the saved model + processor. "
-            f"Defaults to {DINOV2_DIR}."
+            "Destination directory for the saved DINOv2 model + "
+            f"processor. Defaults to {DINOV2_DIR}."
         ),
+    )
+    parser.add_argument(
+        "--mobilenet-target-path",
+        type=Path,
+        default=MOBILENET_WEIGHTS_PATH,
+        help=(
+            "Destination .pth file for the MobileNetV3-Small "
+            f"state dict. Defaults to {MOBILENET_WEIGHTS_PATH}."
+        ),
+    )
+    parser.add_argument(
+        "--skip-dinov2",
+        action="store_true",
+        help="Skip the DINOv2 download (useful when only refreshing MobileNet).",
+    )
+    parser.add_argument(
+        "--skip-mobilenet",
+        action="store_true",
+        help="Skip the MobileNetV3-Small download (preserves v1.0.0 behavior).",
     )
     return parser
 
@@ -178,7 +300,11 @@ def main(argv: "list[str] | None" = None) -> int:
     )
     args = _build_parser().parse_args(argv)
     WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
-    download_dinov2(args.target_dir)
+    if not args.skip_dinov2:
+        download_dinov2(args.target_dir)
+    if not args.skip_mobilenet:
+        MOBILENET_WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
+        download_mobilenet_v3_small(args.mobilenet_target_path)
     return 0
 
 

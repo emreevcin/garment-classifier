@@ -327,6 +327,26 @@ Tests in `tests/test_model.py` are auto-skipped when DINOv2 weights are
 absent; on a developer machine with weights downloaded, they verify
 LoRA injection and range validation.
 
+## v1.1.0 — Lightweight student + knowledge distillation
+
+v1.1.0 adds a small, fast deployment classifier alongside the v1.0.0
+DINO+LoRA pipeline. Nothing in v1.0.0 was modified.
+
+* **MobileNetV3-Small baseline.** ~10 MB on disk, trained directly on
+  tops/bottoms via `garment-train-lightweight`.
+* **Knowledge-distilled student.** Same MobileNet architecture, but
+  trained against a frozen DINO teacher with the standard Hinton
+  CE+KL loss (`α·CE + (1-α)·T²·KL`). Run via
+  `garment-train-distillation --teacher-checkpoint weights/checkpoint.pt`.
+* **Side-by-side comparison.** `python scripts/compare_models.py`
+  produces accuracy / F1 / model-size / latency numbers for all three
+  models.
+
+See [docs/DISTILLATION.md](docs/DISTILLATION.md) for the full guide
+(when to use which model, training commands, comparison-table layout,
+and notes on reusing DINO as a feature extractor for future tasks
+such as pose).
+
 ## License
 
 MIT — see [LICENSE](LICENSE).
