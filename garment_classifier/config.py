@@ -104,6 +104,33 @@ CONFUSION_MATRIX_PATH: Path = RESULTS_DIR / "confusion_matrix_final.json"
 CHECKPOINT_PATH: Path = WEIGHTS_DIR / "checkpoint.pt"
 """Trained checkpoint (LoRA adapters + head + metadata)."""
 
+# ---------------------------------------------------------------------------
+# v1.1.0: lightweight student + distillation paths (additive only).
+# ---------------------------------------------------------------------------
+
+MOBILENET_WEIGHTS_DIR: Path = WEIGHTS_DIR / "mobilenet_v3_small"
+"""Local directory holding the pretrained MobileNetV3-Small state dict.
+
+Populated once by :mod:`scripts.download_assets`. Mirrors the
+"real-files, no-symlinks" contract used by :data:`DINOV2_DIR` so the
+student model can be reconstructed in fully air-gapped environments.
+"""
+
+MOBILENET_WEIGHTS_PATH: Path = MOBILENET_WEIGHTS_DIR / "mobilenet_v3_small.pth"
+"""Pretrained MobileNetV3-Small ImageNet (V1) state-dict file."""
+
+LIGHTWEIGHT_CHECKPOINT_PATH: Path = WEIGHTS_DIR / "checkpoint_lightweight.pt"
+"""Trained-from-scratch (top of pretrained) MobileNet baseline checkpoint."""
+
+DISTILLED_CHECKPOINT_PATH: Path = WEIGHTS_DIR / "checkpoint_distilled.pt"
+"""MobileNet student checkpoint trained via DINOv2 knowledge distillation."""
+
+COMPARISON_JSON_PATH: Path = RESULTS_DIR / "comparison.json"
+"""Multi-model comparison (DINO vs lightweight vs distilled) as JSON."""
+
+COMPARISON_MD_PATH: Path = RESULTS_DIR / "comparison.md"
+"""Human-readable Markdown comparison table."""
+
 
 # ---------------------------------------------------------------------------
 # Model identity and class layout
@@ -161,6 +188,21 @@ WEIGHT_DECAY: float = 1e-2
 BATCH_SIZE: int = 32
 NUM_EPOCHS: int = 5
 NUM_WORKERS: int = 4
+
+
+# ---------------------------------------------------------------------------
+# v1.1.0: knowledge-distillation hyperparameters.
+# ---------------------------------------------------------------------------
+
+DISTILLATION_TEMPERATURE: float = 4.0
+"""Softmax temperature applied to teacher and student logits in the KL term.
+
+Higher T softens the teacher's distribution and exposes more
+relative-class structure; the canonical Hinton 2015 default is 4.
+"""
+
+DISTILLATION_ALPHA: float = 0.5
+"""Weight on the hard-label CE term; ``(1 - alpha)`` weights the KL term."""
 
 
 # ---------------------------------------------------------------------------

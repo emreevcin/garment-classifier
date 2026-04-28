@@ -14,7 +14,7 @@ from setuptools import find_packages, setup
 
 setup(
     name="garment_classifier",
-    version="1.0.0",
+    version="1.1.0",
     description=(
         "Offline-first, research-grade garment classifier "
         "(DINOv2 + LoRA, Tops vs Bottoms)."
@@ -36,6 +36,7 @@ setup(
     include_package_data=True,
     install_requires=[
         "torch>=2.1",
+        "torchvision>=0.16",
         "transformers>=4.40",
         "peft>=0.10",
         "safetensors>=0.4",
@@ -55,6 +56,11 @@ setup(
             # Entry point lives inside the package itself, not in ``scripts/``,
             # because ``scripts/`` is not importable.
             "garment-train=garment_classifier.cli:main",
+            # v1.1.0 additions: MobileNet baseline + KD training. v1.0.0
+            # entry point above is preserved bit-for-bit for backward
+            # compatibility.
+            "garment-train-lightweight=garment_classifier.lightweight_cli:main_lightweight",
+            "garment-train-distillation=garment_classifier.lightweight_cli:main_distillation",
         ],
     },
     classifiers=[
