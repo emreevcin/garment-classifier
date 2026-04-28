@@ -171,11 +171,9 @@ class LightweightModel(nn.Module):
 
         Args:
             pixel_values: Shape ``(B, 3, 224, 224)``, ``dtype=float32``,
-                produced by the shared
-                :func:`~garment_classifier.config.load_image_processor`
-                (256-shortest-edge resize -> 224 center-crop ->
-                ImageNet mean/std normalize). Byte-equivalent to
-                MobileNetV3's IMAGENET1K_V1 transform.
+                preprocessed with 256 resize → 224 centre-crop →
+                ImageNet mean/std normalise (identical to MobileNetV3
+                IMAGENET1K_V1 transforms).
 
         Returns:
             torch.Tensor: Shape ``(B, num_classes)`` raw logits.
