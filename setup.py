@@ -26,7 +26,8 @@ setup(
         "from ./weights/ and no network access is performed at runtime."
     ),
     long_description_content_type="text/plain",
-    author="Garment Classifier Authors",
+    author="Emre Evcin",
+    url="https://github.com/emreevcin/garment-classifier",
     license="MIT",
     python_requires=">=3.9",
     # ``scripts/`` is intentionally NOT a Python package — it holds optional
