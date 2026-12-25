@@ -1,56 +1,52 @@
-# garment_classifier
+# garment-classifier (`v1.2.0` — Production Inference Branch)
 
-Production-ready garment classifier — MobileNetV3-Small, offline inference, Tops vs Bottoms.
+Slim, offline-only `MobileNetV3-Small` runtime for binary garment classification (`top` vs. `bottom`).
 
-## Install
+Training pipelines, `DINOv2-large + LoRA` research modules, knowledge distillation (`Hinton CE + T²·KL`), and the full benchmark harness live on the [`main`](https://github.com/emreevcin/garment-classifier/tree/main) branch. This branch strips `transformers`, `peft`, `pandas`, and `scikit-learn` so deployment images depend only on `torch`, `torchvision`, `numpy`, and `Pillow` (**99.75%** validation accuracy, **14× faster** forward pass, and **120× smaller** backbone than the 1.2 GB `DINOv2-large` teacher).
+
+## Install & download weights (one-time)
 
 ```bash
+git clone -b release/production-mobilenet https://github.com/emreevcin/garment-classifier.git
+cd garment-classifier
 pip install -e .
+
+mkdir -p weights/mobilenet_v3_small
+gh release download v1.2.0 -R emreevcin/garment-classifier --pattern checkpoint_lightweight.pt --dir weights/
+gh release download v1.2.0 -R emreevcin/garment-classifier --pattern mobilenet_v3_small.pth --dir weights/mobilenet_v3_small/
 ```
 
-Download MobileNet weights once (requires network):
-
-```bash
-python scripts/download_assets.py
-```
-
-## Load model
-
-```python
-from garment_classifier import LightweightInference
-
-infer = LightweightInference("weights/checkpoint_lightweight.pt")
-```
-
-The checkpoint must be produced by training on this library. The MobileNet backbone weights (`weights/mobilenet_v3_small/mobilenet_v3_small.pth`) are loaded automatically at construction time.
+After placing both files under `./weights/`, inference runs **100% offline** with zero runtime downloads.
 
 ## Run inference
 
-**PIL Image:**
-
 ```python
 from PIL import Image
-
-result = infer.predict(Image.open("shirt.jpg"))
-# {"label": "top", "confidence": 0.9997}
-```
-
-**NumPy array** `(H, W, 3)` uint8:
-
-```python
 import numpy as np
+from garment_classifier import LightweightInference
 
+infer = LightweightInference("weights/checkpoint_lightweight.pt")
+
+# Accepts a PIL.Image.Image
+print(infer.predict(Image.open("shirt.jpg")))
+# {"label": "top", "confidence": 0.9999}
+
+# Or an in-memory (H, W, 3) uint8 NumPy array
 arr = np.zeros((224, 224, 3), dtype=np.uint8)
-result = infer.predict(arr)
+print(infer.predict(arr))
 # {"label": "top", "confidence": ...}
 ```
 
-Output schema: `{"label": "top" | "bottom", "confidence": float}`.
+Output schema: `{"label": "top" | "bottom", "confidence": float}`. At initialization, `LightweightInference` verifies the checkpoint's saved `label_map` against `{0: "top", 1: "bottom"}` so mislabeled checkpoints raise immediately.
 
-## Requirements
+## Testing
 
-- Python >= 3.9
-- torch >= 2.1
-- torchvision >= 0.16
-- numpy >= 1.24
-- Pillow >= 10.0
+```bash
+pytest tests/ -q
+```
+
+Runs 8 deterministic CPU unit tests with no external dataset required.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

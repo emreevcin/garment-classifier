@@ -16,7 +16,8 @@ setup(
         "MobileNetV3-Small checkpoint. No network access at runtime."
     ),
     long_description_content_type="text/plain",
-    author="Garment Classifier Authors",
+    author="Emre Evcin",
+    url="https://github.com/emreevcin/garment-classifier",
     license="MIT",
     python_requires=">=3.9",
     packages=find_packages(exclude=("scripts", "scripts.*", "tests", "tests.*")),
