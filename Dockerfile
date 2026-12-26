@@ -9,8 +9,11 @@ RUN python -m pip install --no-cache-dir --no-deps --only-binary=:all: \
     && python -m pip check
 COPY garment_classifier/ garment_classifier/
 COPY scripts/compare_models.py scripts/
-RUN mkdir results && chown 10001:10001 results
-ENV HF_HUB_OFFLINE=1 HOME=/tmp
-USER 10001:10001
+RUN groupadd --gid 10001 benchmark \
+    && useradd --uid 10001 --gid benchmark --no-create-home --shell /usr/sbin/nologin benchmark \
+    && mkdir results && chown benchmark:benchmark results
+# Bind mounts may override the UID. Keep PyTorch's cache writable in either case.
+ENV HF_HUB_OFFLINE=1 HOME=/tmp USER=benchmark TORCHINDUCTOR_CACHE_DIR=/tmp/torchinductor
+USER benchmark
 ENTRYPOINT ["python", "-m", "scripts.compare_models"]
 CMD ["--help"]
