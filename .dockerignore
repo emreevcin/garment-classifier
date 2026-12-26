@@ -1,0 +1,7 @@
+*
+!requirements.txt
+!garment_classifier/
+!scripts/compare_models.py
+**/__pycache__/
+**/*.pyc
+**/.env*

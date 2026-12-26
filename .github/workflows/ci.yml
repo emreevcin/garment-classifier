@@ -1,0 +1,29 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: Install test dependencies
+        run: |
+          python -m pip install ruff==0.17.8 pytest==9.2.0
+          python -m pip install --no-deps --index-url https://download.pytorch.org/whl/cpu torch==2.11.0+cpu torchvision==0.26.0+cpu
+          python -m pip install -r requirements.txt
+          python -m pip check
+      - run: ruff check .
+      - run: python -m pytest -q -rs
+      - name: Build CPU image and smoke-test offline
+        run: |
+          docker build -t local-check .
+          docker run --rm --network none local-check --help

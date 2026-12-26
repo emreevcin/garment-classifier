@@ -1,22 +1,39 @@
-# garment-classifier
+# Garment classifier · offline PyTorch
 
-**Do you need a 1.2 GB Vision Transformer in production to classify isolated garment crops, or can a 9.8 MB CNN match it?**
+[![CI](https://github.com/emreevcin/garment-classifier/actions/workflows/ci.yml/badge.svg)](https://github.com/emreevcin/garment-classifier/actions/workflows/ci.yml)
 
-`garment_classifier` is an offline-first PyTorch library for binary garment classification (`top` vs. `bottom`). It fine-tunes `facebook/dinov2-large` (`ViT-L/14`) with LoRA adapters, implements Hinton knowledge distillation (`CE + T²·KL`) into `MobileNetV3-Small`, and benchmarks accuracy against disk footprint and device-synchronized forward-pass latency.
+Classify isolated garment crops as tops or bottoms. The research package trains a DINOv2-large teacher with LoRA, a supervised MobileNetV3-Small baseline and a separate distilled student. The [v1.2.0 runtime](https://github.com/emreevcin/garment-classifier/releases/tag/v1.2.0) needs only PyTorch, torchvision, NumPy and Pillow.
 
-Because `MobileNetV3-Small` retained **99.75%** validation accuracy (within **0.11 pp** of `DINOv2-large`) while running **14× faster** on a **120× smaller backbone**, this repository ships both the full research/distillation suite on `main` and a zero-`transformers` production inference package on [`release/production-mobilenet`](https://github.com/emreevcin/garment-classifier/tree/release/production-mobilenet) ([Release `v1.2.0`](https://github.com/emreevcin/garment-classifier/releases/tag/v1.2.0)).
+## Reported validation benchmarks
 
-## Benchmark summary
+| Model | Training images | Validation images | Accuracy | Macro F1 | Backbone |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DINOv2 + LoRA, base | — | — | 99.86% | 99.59% | 1.2 GB |
+| [DINOv2 + LoRA, refined merge](https://github.com/emreevcin/garment-classifier/releases/tag/v1.0.0) | 17,288 | 5,742 | 99.88% | 99.64% | 1.2 GB |
+| [MobileNetV3-Small, supervised baseline](https://github.com/emreevcin/garment-classifier/releases/tag/v1.2.0) | 14,472 | 3,619 | 99.75% | — | 9.8 MB |
 
-| Model | Branch / Release | Val Accuracy | Macro F1 | Backbone Size | Checkpoint | Runtime Dependencies |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| DINOv2-large + LoRA (refined merge) | `main` ([`v1.0.0`](https://github.com/emreevcin/garment-classifier/releases/tag/v1.0.0)) | **99.88%** | **99.64%** | 1.2 GB | 6.6 MB | `torch`, `transformers`, `peft` |
-| DINOv2-large + LoRA (base split) | `main` (`v1.1.0`) | 99.86% | 99.59% | 1.2 GB | 6.6 MB | `torch`, `transformers`, `peft` |
-| MobileNetV3-Small (production) | [`release/production-mobilenet`](https://github.com/emreevcin/garment-classifier/tree/release/production-mobilenet) ([`v1.2.0`](https://github.com/emreevcin/garment-classifier/releases/tag/v1.2.0)) | **99.75%** | — | **9.8 MB** *(120× smaller)* | **5.9 MB** | `torch`, `torchvision`, `numpy`, `Pillow` |
+Counts come from the released checkpoints’ `config_snapshot`. The MobileNet checkpoint records `distillation=None` in the [trainer](garment_classifier/lightweight_trainer.py) format. No distilled score is attributed to that checkpoint. The refined teacher uses a different validation set. The 0.11 percentage point gap uses the base teacher. Exact sample overlap and held-out test metrics are unavailable.
 
-*Refined teacher validation metrics on the merged Fashion Product Images + VITON-HD split (`--max-top-bottom-ratio 7.0`): `top` F1 = **99.93%**, `bottom` F1 = **99.35%**. Single-image forward-pass latency is **14× faster** on `MobileNetV3-Small` than on `DINOv2-large + LoRA`.*
+The release reports a 14× forward-pass speedup. Hardware and raw timings were not published. The [benchmark](garment_classifier/compare.py) warms up, synchronizes accelerators and reports mean, p50 and p95 for individual forward passes, excluding image loading and preprocessing.
 
----
+## Docker · CPU comparison CLI
+
+Build from `main` for the full comparison tools. The image excludes datasets and weights. The default command prints help offline.
+
+```sh
+docker build -t garment-compare .
+docker run --rm --network none garment-compare
+```
+
+With the Fashion dataset and local weights described below, run the baseline comparison and save the reports to `results/`.
+
+```sh
+mkdir -p results
+docker run --rm --network none --user "$(id -u):$(id -g)" \
+  -v "$PWD/data:/app/data:ro" -v "$PWD/weights:/app/weights:ro" \
+  -v "$PWD/results:/app/results" garment-compare \
+  --lightweight weights/checkpoint_lightweight.pt --no-cache --latency-n 200
+```
 
 ## Repository tracks
 

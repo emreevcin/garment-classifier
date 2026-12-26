@@ -8,9 +8,8 @@ is exactly what ships in production, validated end-to-end.
 from __future__ import annotations
 
 from garment_classifier.cloth_dataset import ClothDataset
-from garment_classifier.dataset import FashionDataset
+from garment_classifier.dataset import FashionDataset, train_val_split
 from garment_classifier.merged_dataset import (
-    MergedDataset,
     build_merged_splits,
 )
 
@@ -40,16 +39,9 @@ def test_merge_preserves_all_fashion_train_samples(
         train_fraction=0.5,
         seed=42,
     )
-    contributions = train.source_contributions()
-    fashion_in_merged = sum(contributions[0].values())
-    # Fashion train half must be present whole.
-    expected_fashion_train = sum(
-        sum(1 for _ in [s for s in fashion._samples if s[1] == lbl][:n])
-        for lbl, n in {0: 2, 1: 2}.items()  # half of 3 each, rounded
-    )
-    # Easier check: every fashion train sample is in the merged set.
-    assert fashion_in_merged > 0
-    assert fashion_in_merged == sum(contributions[0].values())
+    # Compare per-class counts with the independent, unmerged split.
+    expected, _ = train_val_split(fashion, train_fraction=0.5, seed=42)
+    assert train.source_contributions()[0] == expected.class_counts
 
 
 def test_merge_does_not_exceed_ratio_cap(

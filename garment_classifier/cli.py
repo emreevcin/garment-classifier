@@ -44,7 +44,7 @@ import torch
 from garment_classifier import config
 from garment_classifier.cloth_dataset import ClothDataset
 from garment_classifier.dataset import FashionDataset, train_val_split
-from garment_classifier.merged_dataset import MergedDataset, build_merged_splits
+from garment_classifier.merged_dataset import build_merged_splits
 from garment_classifier.model import GarmentModel
 from garment_classifier.trainer import Trainer
 
